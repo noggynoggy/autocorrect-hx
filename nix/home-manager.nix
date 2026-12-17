@@ -64,6 +64,18 @@ let
       esac
     '';
   };
+
+  # Cog links, built in `let` rather than with optionalAttrs/mkMerge inside
+  # `config`: forcing option values while the module's own config output is
+  # being constructed is an infinite recursion.
+  cogDrvs = lib.filter (d: d != null) [ cfg.package cfg.runCommand ];
+  cogLinks = lib.listToAttrs (map (drv: {
+    name = "steel/cogs/${drv.passthru.cogName}";
+    value = {
+      source = drv;
+      force = true;
+    };
+  }) cogDrvs);
 in
 {
   options.programs.autocorrect = {
@@ -112,32 +124,18 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable (lib.mkMerge [
-    {
-      home.packages = [ helix-wordaid ];
+  config = lib.mkIf cfg.enable {
+    home.packages = [ helix-wordaid ];
 
-      assertions = [
-        {
-          assertion = cfg.languages != [ ];
-          message = "programs.autocorrect.languages must not be empty — pick at least one of \"en\", \"de\".";
-        }
-      ];
-    }
+    assertions = [
+      {
+        assertion = cfg.languages != [ ];
+        message = "programs.autocorrect.languages must not be empty — pick at least one of \"en\", \"de\".";
+      }
+    ];
 
     # steelix loads cogs from $XDG_DATA_HOME/steel/cogs (by default
     # ~/.local/share/steel/cogs); force = true replaces stale links.
-    {
-      xdg.dataFile."steel/cogs/${cfg.package.passthru.cogName or "autocorrect.hx"}" = {
-        source = cfg.package;
-        force = true;
-      };
-    }
-
-    (lib.optionalAttrs (cfg.runCommand != null) {
-      xdg.dataFile."steel/cogs/${cfg.runCommand.passthru.cogName}" = {
-        source = cfg.runCommand;
-        force = true;
-      };
-    })
-  ]);
+    xdg.dataFile = cogLinks;
+  };
 }
