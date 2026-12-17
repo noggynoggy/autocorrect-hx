@@ -14,8 +14,8 @@
       ...
     }:
     let
-      forAllSystems = nixpkgs.lib.genAttrs (import systems) (
-        system: import nixpkgs { inherit system; }
+      forAllSystems = f: nixpkgs.lib.genAttrs (import systems) (
+        system: f (import nixpkgs { inherit system; })
       );
     in
     {
